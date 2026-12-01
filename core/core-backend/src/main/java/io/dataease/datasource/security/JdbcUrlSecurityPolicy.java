@@ -17,6 +17,7 @@ public final class JdbcUrlSecurityPolicy {
             Map.entry("impala", "jdbc:impala"),
             Map.entry("sqlserver", "jdbc:sqlserver"),
             Map.entry("oracle", "jdbc:oracle"),
+            Map.entry("dm8", "jdbc:dm://"),
             Map.entry("db2", "jdbc:db2"),
             Map.entry("gaussdb", "jdbc:gaussdb"),
             Map.entry("pg", "jdbc:postgresql"),

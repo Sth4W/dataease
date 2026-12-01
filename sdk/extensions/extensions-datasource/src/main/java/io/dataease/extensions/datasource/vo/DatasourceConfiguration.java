@@ -23,6 +23,7 @@ public class DatasourceConfiguration extends Configuration {
         doris("doris", "Apache Doris", "OLAP", "`", "`", 26),
         TiDB("TiDB", "TiDB", "OLTP", "`", "`", 3),
         oracle("oracle", "ORACLE", "OLTP", "\"", "\"", 1),
+        dm8("dm8", "达梦8", "OLTP", "\"", "\"", 33),
         pg("pg", "PostgreSQL", "OLTP", "\"", "\"", 9),
         kingbase("kingbase", "Kingbase", "OLTP", "\"", "\"", 31),
         gaussdb("gaussdb", "GaussDB", "OLTP", "\"", "\"", 32),

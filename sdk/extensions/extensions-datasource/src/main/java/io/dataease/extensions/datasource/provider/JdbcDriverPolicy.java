@@ -25,6 +25,7 @@ public final class JdbcDriverPolicy {
             Map.entry("impala", "com.cloudera.impala.jdbc.Driver"),
             Map.entry("sqlserver", "com.microsoft.sqlserver.jdbc.SQLServerDriver"),
             Map.entry("oracle", "oracle.jdbc.driver.OracleDriver"),
+            Map.entry("dm8", "dm.jdbc.driver.DmDriver"),
             Map.entry("db2", "com.ibm.db2.jcc.DB2Driver"),
             Map.entry("gaussdb", "com.huawei.gaussdb.jdbc.Driver"),
             Map.entry("pg", "org.postgresql.Driver"),

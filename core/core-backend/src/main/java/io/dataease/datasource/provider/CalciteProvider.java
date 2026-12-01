@@ -130,7 +130,7 @@ public class CalciteProvider extends Provider {
         try (Connection connection = getConnectionFromPool(datasource.getId())) {
             DatabaseMetaData metadata = connection.getMetaData();
             int major = metadata.getDatabaseMajorVersion();
-            int minor = metadata.getDatabaseMinorVersion();
+            int minor = Dm8.TYPE.equals(datasource.getType()) ? 0 : metadata.getDatabaseMinorVersion();
             datasource.setDsVersion(major);
             datasourceRequest.setDsVersion(major);
             return supportsWindowFunctions(datasource.getType(), major, minor);
@@ -151,6 +151,7 @@ public class CalciteProvider extends Provider {
             case "mysql" -> major >= 8;
             case "mariadb" -> major > 10 || major == 10 && minor >= 2;
             case "oracle" -> major >= 9;
+            case Dm8.TYPE -> true;
             case "pg" -> major > 8 || major == 8 && minor >= 4;
             case "kingbase" -> major >= 8;
             case "sqlserver" -> major >= 9;
@@ -252,18 +253,18 @@ public class CalciteProvider extends Provider {
         }
 
         try (ConnectionObj con = getConnection(datasourceRequest.getDatasource())) {
-            datasourceRequest.setDsVersion(con.getConnection().getMetaData().getDatabaseMajorVersion());
-            String querySql = getTablesSql(datasourceRequest).get(0);
-            Statement statement = getStatement(con.getConnection(), 30);
-            ResultSet resultSet = statement.executeQuery(querySql);
-            if (resultSet != null) {
-                resultSet.close();
+            Connection connection = con.getConnection();
+            datasourceRequest.setDsVersion(connection.getMetaData().getDatabaseMajorVersion());
+            if (datasourceType == DatasourceConfiguration.DatasourceType.dm8) {
+                Dm8JdbcSupport.checkStatus(connection, JsonUtil.parseObject(
+                        datasourceRequest.getDatasource().getConfiguration(), Dm8.class));
+            } else {
+                String querySql = getTablesSql(datasourceRequest).getFirst();
+                try (Statement statement = getStatement(connection, 30);
+                     ResultSet ignored = statement.executeQuery(querySql)) {
+                    // Executing the table query verifies access.
+                }
             }
-            if (statement != null) {
-                statement.close();
-            }
-        } catch (Exception e) {
-            throw e;
         }
         return "Success";
     }
@@ -271,13 +272,24 @@ public class CalciteProvider extends Provider {
     @Override
     public List<DatasetTableDTO> getTables(DatasourceRequest datasourceRequest) {
         List<DatasetTableDTO> tables = new ArrayList<>();
-        try (Connection con = getConnectionFromPool(datasourceRequest.getDatasource().getId()); Statement statement = getStatement(con, 30)) {
+        try (Connection con = getConnectionFromPool(datasourceRequest.getDatasource().getId())) {
             datasourceRequest.setDsVersion(con.getMetaData().getDatabaseMajorVersion());
-            List<String> tablesSqls = getTablesSql(datasourceRequest);
-            for (String tablesSql : tablesSqls) {
-                ResultSet resultSet = statement.executeQuery(tablesSql);
-                while (resultSet.next()) {
-                    tables.add(getTableDesc(datasourceRequest, resultSet));
+            if (Dm8.TYPE.equals(datasourceRequest.getDatasource().getType())) {
+                Dm8 configuration = JsonUtil.parseObject(datasourceRequest.getDatasource().getConfiguration(), Dm8.class);
+                Dm8JdbcSupport.queryTables(con, Dm8JdbcSupport.requireSchema(configuration), rows -> {
+                    while (rows.next()) {
+                        tables.add(getTableDesc(datasourceRequest, rows));
+                    }
+                });
+                return tables;
+            }
+            try (Statement statement = getStatement(con, 30)) {
+                for (String tablesSql : getTablesSql(datasourceRequest)) {
+                    try (ResultSet rows = statement.executeQuery(tablesSql)) {
+                        while (rows.next()) {
+                            tables.add(getTableDesc(datasourceRequest, rows));
+                        }
+                    }
                 }
             }
         } catch (Exception e) {
@@ -471,6 +483,9 @@ public class CalciteProvider extends Provider {
             validateTableAndSchema(datasourceRequest, datasourceConfiguration);
             try (Connection con = getConnectionFromPool(datasourceRequest.getDatasource().getId())) {
                 datasourceRequest.setDsVersion(con.getMetaData().getDatabaseMajorVersion());
+                if (Dm8.TYPE.equals(datasourceSchemaDTO.getType())) {
+                    return Dm8JdbcSupport.getTableFields(con, Dm8JdbcSupport.requireSchema(datasourceConfiguration), table);
+                }
                 if (datasourceRequest.getDatasource().getType().equalsIgnoreCase("mongo")) {
                     try (Statement statement = getStatement(con, 30)) {
                         resultSet = statement.executeQuery("select * from " + quoteName(table, '`') + " limit 0 offset 0 ");
@@ -614,6 +629,9 @@ public class CalciteProvider extends Provider {
                 break;
             case oracle:
                 configuration = JsonUtil.parseObject(coreDatasource.getConfiguration(), Oracle.class);
+                break;
+            case dm8:
+                configuration = JsonUtil.parseObject(coreDatasource.getConfiguration(), Dm8.class);
                 break;
             case db2:
                 configuration = JsonUtil.parseObject(coreDatasource.getConfiguration(), Db2.class);
@@ -911,7 +929,8 @@ public class CalciteProvider extends Provider {
         int columnCount = metaData.getColumnCount();
         for (int j = 0; j < columnCount; j++) {
             String f = metaData.getColumnName(j + 1);
-            if (StringUtils.containsIgnoreCase(f, "ROWNUM")) {
+            if (StringUtils.containsIgnoreCase(f, "ROWNUM")
+                    && (datasourceRequest.getDatasource() == null || !Dm8.TYPE.equals(datasourceRequest.getDatasource().getType()))) {
                 continue;
             }
             String l = StringUtils.isNotEmpty(metaData.getColumnLabel(j + 1)) ? metaData.getColumnLabel(j + 1) : f;
@@ -1368,6 +1387,16 @@ public class CalciteProvider extends Provider {
                 setDataSourceDriver(dataSource, configuration.getDriver());
                 LogUtil.info(ds.getName() + ": " + dataSource.getUrl());
                 schema = JdbcSchema.create(rootSchema, ds.getSchemaAlias(), dataSource, null, configuration.getSchema());
+                rootSchema.add(ds.getSchemaAlias(), schema);
+                break;
+            case dm8:
+                configuration = JsonUtil.parseObject(ds.getConfiguration(), Dm8.class);
+                String databaseSchema = Dm8JdbcSupport.configurePool(dataSource, configuration);
+                startSshSession(configuration, null, ds.getId());
+                dataSource.setUrl(configuration.getJdbc());
+                setDataSourceDriver(dataSource, configuration.getDriver());
+                schema = Dm8JdbcSupport.createSchema(rootSchema, ds.getSchemaAlias(), dataSource, databaseSchema,
+                        getDialect(ds));
                 rootSchema.add(ds.getSchemaAlias(), schema);
                 break;
             case db2:
@@ -2022,6 +2051,8 @@ public class CalciteProvider extends Provider {
         switch (datasourceType) {
             case oracle:
                 return "select * from all_users";
+            case dm8:
+                return Dm8JdbcSupport.SCHEMAS_SQL;
             case sqlServer:
                 return "select name from sys.schemas;";
             case db2:

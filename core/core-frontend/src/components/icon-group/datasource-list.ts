@@ -18,9 +18,11 @@ import ExcelRemoteDs from '@/assets/svg/Excel-remote-ds.svg'
 import dorisDs from '@/assets/svg/doris-ds.svg'
 import esDs from '@/assets/svg/es-ds.svg'
 import h2Ds from '@/assets/svg/icon_h2_outlined.svg'
+import dm8Ds from '@/assets/svg/dm8-ds.svg'
 const iconDatasourceMap = {
   mysql: mysqlDs,
   oracle: oracleDs,
+  dm8: dm8Ds,
   sqlServer: sqlServerDs,
   TiDB: TiDBDs,
   impala: impalaDs,

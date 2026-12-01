@@ -15,6 +15,7 @@ import type { FormInstance, FormRules } from 'element-plus-secondary'
 import EmptyBackground from '@/components/empty-background/src/EmptyBackground.vue'
 import { cloneDeep } from 'lodash-es'
 import ApiHttpRequestDraw from './ApiHttpRequestDraw.vue'
+import { datasourceConnectionOptions } from './option'
 import type { Configuration, ApiConfiguration, SyncSetting } from './option'
 import { fieldType, fieldTypeText } from '@/utils/attr'
 import { Icon } from '@/components/icon-custom'
@@ -83,6 +84,14 @@ const prop = defineProps({
 })
 
 const { form, activeStep, isSupportSetKey, pluginDs, pluginIndex, isPlugin } = toRefs(prop)
+const connectionOptions = computed(() => datasourceConnectionOptions[form.value.type])
+const requiresSchema = computed(
+  () =>
+    connectionOptions.value?.databaseField === 'schema' ||
+    ['oracle', 'sqlServer', 'pg', 'kingbase', 'gaussdb', 'redshift', 'db2'].includes(
+      form.value.type
+    )
+)
 
 const state = reactive({
   itemRef: []
@@ -150,6 +159,7 @@ const defaultApiItem = {
 }
 let time
 const initForm = (type, pluginDsList, indexPlugin, isPluginDs) => {
+  form.value.type = type
   pluginDs.value = pluginDsList
   pluginIndex.value = indexPlugin
   isPlugin.value = isPluginDs
@@ -164,7 +174,7 @@ const initForm = (type, pluginDsList, indexPlugin, isPluginDs) => {
       password: '',
       host: '',
       authMethod: '',
-      port: '',
+      port: connectionOptions.value?.defaultPort ?? '',
       sslCA: '',
       sslCert: '',
       sslKey: '',
@@ -195,8 +205,6 @@ const initForm = (type, pluginDsList, indexPlugin, isPluginDs) => {
   if (type === 'h2') {
     form.value.configuration.urlType = 'jdbcUrl'
   }
-  form.value.type = type
-
   time = setTimeout(() => {
     clearTimeout(time)
     dsApiForm.value && dsApiForm.value.clearValidate()
@@ -381,11 +389,7 @@ const setRules = () => {
     'configuration.sshPassword': [{ validator: validateSshPassword, trigger: 'blur' }],
     'configuration.sshKey': [{ validator: validateSshkey, trigger: 'blur' }]
   }
-  if (
-    ['oracle', 'sqlServer', 'pg', 'kingbase', 'gaussdb', 'redshift', 'db2'].includes(
-      form.value.type
-    )
-  ) {
+  if (requiresSchema.value) {
     configRules['configuration.schema'] = [
       {
         required: true,
@@ -1149,7 +1153,7 @@ defineExpose({
           <el-form-item
             :label="t('data_source.connection_method')"
             prop="type"
-            v-if="form.type !== 'es' && form.type !== 'h2'"
+            v-if="!connectionOptions?.hostOnly && !['es', 'h2'].includes(form.type)"
           >
             <el-radio-group v-model="form.configuration.urlType">
               <el-radio value="hostName">{{ t('data_source.hostname') }}</el-radio>
@@ -1199,7 +1203,11 @@ defineExpose({
           <el-form-item
             :label="t('datasource.data_base')"
             prop="configuration.dataBase"
-            v-if="form.configuration.urlType !== 'jdbcUrl' && form.type !== 'es'"
+            v-if="
+              form.configuration.urlType !== 'jdbcUrl' &&
+              form.type !== 'es' &&
+              connectionOptions?.databaseField !== 'schema'
+            "
           >
             <el-input
               v-model="form.configuration.dataBase"
@@ -1294,11 +1302,7 @@ defineExpose({
             </el-radio>
           </el-form-item>
           <el-form-item
-            v-if="
-              ['oracle', 'sqlServer', 'pg', 'kingbase', 'gaussdb', 'redshift', 'db2'].includes(
-                form.type
-              )
-            "
+            v-if="requiresSchema"
             class="schema-label"
             :prop="showSchema ? '' : 'configuration.schema'"
           >
@@ -1345,7 +1349,11 @@ defineExpose({
           </el-form-item>
           <el-form-item
             :label="t('datasource.extra_params')"
-            v-if="form.configuration.urlType !== 'jdbcUrl' && form.type !== 'es'"
+            v-if="
+              form.configuration.urlType !== 'jdbcUrl' &&
+              form.type !== 'es' &&
+              !connectionOptions?.hideExtraParams
+            "
           >
             <el-input
               :placeholder="t('common.inputText') + ' ' + t('datasource.extra_params')"

@@ -2,6 +2,25 @@ import { useI18n } from '@/hooks/web/useI18n'
 import { isDesktop } from '@/utils/ModelUtil'
 const { t } = useI18n()
 
+export const datasourceConnectionOptions: Partial<
+  Record<
+    string,
+    {
+      defaultPort?: string
+      hostOnly?: boolean
+      databaseField?: 'dataBase' | 'schema'
+      hideExtraParams?: boolean
+    }
+  >
+> = {
+  dm8: {
+    defaultPort: '5236',
+    hostOnly: true,
+    databaseField: 'schema',
+    hideExtraParams: true
+  }
+}
+
 export const dsTypes = [
   {
     type: 'db2',
@@ -77,6 +96,12 @@ export const dsTypes = [
   {
     type: 'sqlServer',
     name: 'SQL Server',
+    catalog: 'OLTP',
+    extraParams: ''
+  },
+  {
+    type: 'dm8',
+    name: '达梦8',
     catalog: 'OLTP',
     extraParams: ''
   },

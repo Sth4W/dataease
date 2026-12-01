@@ -37,7 +37,10 @@ import {
   onMounted,
   defineAsyncComponent
 } from 'vue'
-import { dsTypes } from '@/views/visualized/data/datasource/form/option'
+import {
+  datasourceConnectionOptions,
+  dsTypes
+} from '@/views/visualized/data/datasource/form/option'
 import type { TabPaneName, ElMessageBoxOptions } from 'element-plus-secondary'
 import {
   ElIcon,
@@ -459,6 +462,8 @@ const defaultInfo = {
   extraFlag: 0
 }
 const nodeInfo = reactive<Node>(cloneDeep(defaultInfo))
+const connectionOptions = computed(() => datasourceConnectionOptions[nodeInfo.type])
+const databaseField = computed(() => connectionOptions.value?.databaseField ?? 'dataBase')
 const infoList = computed(() => {
   return {
     creator: nodeInfo.creator,
@@ -1651,9 +1656,12 @@ const getMenuList = (val: boolean, data?: any) => {
                     }}</BaseInfoItem>
                   </el-col>
                   <el-col :span="12">
-                    <BaseInfoItem :label="t('datasource.data_base')">{{
-                      nodeInfo.configuration.dataBase
-                    }}</BaseInfoItem>
+                    <BaseInfoItem
+                      :label="
+                        t(databaseField === 'schema' ? 'datasource.schema' : 'datasource.data_base')
+                      "
+                      >{{ nodeInfo.configuration[databaseField] }}</BaseInfoItem
+                    >
                   </el-col>
                 </el-row>
                 <el-row
@@ -1665,7 +1673,7 @@ const getMenuList = (val: boolean, data?: any) => {
                       nodeInfo.configuration.username
                     }}</BaseInfoItem>
                   </el-col>
-                  <el-col :span="12">
+                  <el-col v-if="!connectionOptions?.hideExtraParams" :span="12">
                     <BaseInfoItem :label="t('datasource.extra_params')">{{
                       nodeInfo.configuration.extraParams
                     }}</BaseInfoItem>

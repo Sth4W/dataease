@@ -32,6 +32,7 @@ public class Regression {
                 Map.entry("impala", "com.cloudera.impala.jdbc.Driver"),
                 Map.entry("sqlserver", "com.microsoft.sqlserver.jdbc.SQLServerDriver"),
                 Map.entry("oracle", "oracle.jdbc.driver.OracleDriver"),
+                Map.entry("dm8", "dm.jdbc.driver.DmDriver"),
                 Map.entry("db2", "com.ibm.db2.jcc.DB2Driver"),
                 Map.entry("gaussdb", "com.huawei.gaussdb.jdbc.Driver"),
                 Map.entry("pg", "org.postgresql.Driver"),
@@ -85,6 +86,10 @@ public class Regression {
             equal(prefix + "?currentSchema=public", JdbcUrlSecurityPolicy.validate(type, driver, prefix + "?currentSchema=public", ""));
         }
         rejectedIllegal(() -> JdbcUrlSecurityPolicy.validate("kingbase", drivers.get("kingbase"), "jdbc:postgresql://127.0.0.1:1/db", ""));
+        String dm8 = "jdbc:dm://127.0.0.1:5236";
+        equal(dm8, JdbcUrlSecurityPolicy.validate("dm8", drivers.get("dm8"), dm8, ""));
+        rejectedIllegal(() -> JdbcUrlSecurityPolicy.validate("dm8", drivers.get("dm8"),
+                "jdbc:oracle:thin:@localhost:1521/test", ""));
         String windowsH2 = "jdbc:h2:C:\\Users\\75269/opt/dataease3.0/desktop_data;AUTO_SERVER=TRUE;AUTO_RECONNECT=TRUE;MODE=MySQL;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DATABASE_TO_UPPER=FALSE";
         equal(windowsH2, JdbcUrlSecurityPolicy.validate("h2", drivers.get("h2"), windowsH2, ""));
         rejectedIllegal(() -> JdbcUrlSecurityPolicy.validate("h2", drivers.get("h2"),

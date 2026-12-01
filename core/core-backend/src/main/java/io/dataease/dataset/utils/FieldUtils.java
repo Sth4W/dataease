@@ -60,8 +60,9 @@ public class FieldUtils {
         if (("pg".equalsIgnoreCase(dsType) || "kingbase".equalsIgnoreCase(dsType) || "gaussdb".equalsIgnoreCase(dsType)) && type.startsWith("_")) {
             return 0;// 文本
         }
-        // Doris/StarRocks 的 TINYINT 是真正的 1 字节整型，而非 MySQL 的布尔 TINYINT(1)
-        if (("doris".equalsIgnoreCase(dsType) || "StarRocks".equalsIgnoreCase(dsType)) && "TINYINT".equalsIgnoreCase(type)) {
+        // Doris、StarRocks 和达梦的 TINYINT 按 1 字节整型处理。
+        if (("doris".equalsIgnoreCase(dsType) || "StarRocks".equalsIgnoreCase(dsType) || "dm8".equalsIgnoreCase(dsType))
+                && "TINYINT".equalsIgnoreCase(type)) {
             return 2;// 整型
         }
         return transType2DeType(type);

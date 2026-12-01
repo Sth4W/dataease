@@ -270,6 +270,10 @@ public abstract class Provider {
             case oracle:
                 sqlDialect = new OracleSqlDialect(OracleSqlDialect.DEFAULT_CONTEXT, coreDatasource.getDsVersion());
                 break;
+            case dm8:
+                // DM8 supports the ANSI OFFSET/FETCH syntax emitted for Oracle 12 and later.
+                sqlDialect = new OracleSqlDialect(OracleSqlDialect.DEFAULT_CONTEXT, 12);
+                break;
             case db2:
                 sqlDialect = Db2SqlDialect.DEFAULT;
                 break;
